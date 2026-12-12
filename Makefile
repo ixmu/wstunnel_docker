@@ -4,8 +4,10 @@ endif
 IMAGE ?= docker.io/xlousp/wstunnel
 IMAGE_REF ?= $(IMAGE):$(WSTUNNEL_VERSION)
 CONTAINER_ENGINE ?= docker
-CLIENT_ENV_FILE ?= $(CURDIR)/.env
+CLIENT_ENV_FILE ?= $(CURDIR)/.env.client
 SERVER_ENV_FILE ?= $(CURDIR)/.env.server
+CLIENT_COMPOSE_FILE ?= $(CURDIR)/compose.client.yaml
+SERVER_COMPOSE_FILE ?= $(CURDIR)/compose.server.yaml
 
 .PHONY: build build-client build-server \
 	up-client up-server down-client down-server \
@@ -20,33 +22,37 @@ build:
 build-client build-server: build
 
 up-client:
-	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) pull
-	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) up --detach
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) \
+		-f $(CLIENT_COMPOSE_FILE) pull
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) \
+		-f $(CLIENT_COMPOSE_FILE) up --detach
 
 up-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
-		-f compose.server.yaml pull
+		-f $(SERVER_COMPOSE_FILE) pull
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
-		-f compose.server.yaml up --detach
+		-f $(SERVER_COMPOSE_FILE) up --detach
 
 down-client:
-	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) down
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) \
+		-f $(CLIENT_COMPOSE_FILE) down
 
 down-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
-		-f compose.server.yaml down
+		-f $(SERVER_COMPOSE_FILE) down
 
 logs-client:
 	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) \
-		logs --follow wstunnel-client
+		-f $(CLIENT_COMPOSE_FILE) logs --follow wstunnel-client
 
 logs-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
-		-f compose.server.yaml logs --follow wstunnel-server
+		-f $(SERVER_COMPOSE_FILE) logs --follow wstunnel-server
 
 config-client:
-	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) config
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) \
+		-f $(CLIENT_COMPOSE_FILE) config
 
 config-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
-		-f compose.server.yaml config
+		-f $(SERVER_COMPOSE_FILE) config

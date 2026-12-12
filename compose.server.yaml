@@ -3,7 +3,6 @@ name: wstunnel-server
 services:
   wstunnel-server:
     image: "docker.io/xlousp/wstunnel:${WSTUNNEL_VERSION:-latest}"
-    network_mode: host
     container_name: wstunnel-server
     restart: unless-stopped
     stop_grace_period: 10s
@@ -16,10 +15,12 @@ services:
       WSTUNNEL_MODE: "${WSTUNNEL_MODE:-server}"
       RUST_LOG: "${WSTUNNEL_LOG_LEVEL:-INFO}"
       NO_COLOR: "true"
-      WSTUNNEL_SERVER_LISTEN: "${WSTUNNEL_SERVER_LISTEN:-ws://127.0.0.1:55443}"
+      WSTUNNEL_SERVER_LISTEN: "${WSTUNNEL_SERVER_LISTEN:-ws://0.0.0.0:55443}"
       WSTUNNEL_RESTRICT_CONFIG: "${WSTUNNEL_RESTRICT_CONFIG:-/etc/wstunnel/restrictions.yaml}"
       WSTUNNEL_SERVER_TLS_CERTIFICATE: "${WSTUNNEL_SERVER_TLS_CERTIFICATE:-}"
       WSTUNNEL_SERVER_TLS_PRIVATE_KEY: "${WSTUNNEL_SERVER_TLS_PRIVATE_KEY:-}"
+    ports:
+      - "${WSTUNNEL_PUBLISH_BIND:-127.0.0.1}:${WSTUNNEL_PUBLISH_PORT:-55443}:55443"
     volumes:
       - "${WSTUNNEL_RESTRICTIONS_FILE:-./server/restrictions.yaml}:/etc/wstunnel/restrictions.yaml:ro,z"
     tmpfs:

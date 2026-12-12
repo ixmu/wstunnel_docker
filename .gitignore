@@ -1,6 +1,8 @@
 .env
+.env.client
+.env.server
 *.log
 .env.*
-!.env.example
+!.env.client.example
 !.env.server.example
 /server/restrictions.yaml
