@@ -6,7 +6,7 @@ services:
       context: .
       args:
         WSTUNNEL_VERSION: "${WSTUNNEL_VERSION:-latest}"
-    image: "wstunnel-client:${WSTUNNEL_VERSION:-latest}"
+    image: "wstunnel:${WSTUNNEL_VERSION:-latest}"
     container_name: wstunnel-client
     restart: unless-stopped
     stop_grace_period: 10s
@@ -16,6 +16,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
+      WSTUNNEL_MODE: "${WSTUNNEL_MODE:-client}"
       RUST_LOG: "${WSTUNNEL_LOG_LEVEL:-INFO}"
       NO_COLOR: "true"
       WSTUNNEL_SERVER: "${WSTUNNEL_SERVER:-wss://tunnel.example.com}"

@@ -1,8 +1,8 @@
 ifeq ($(origin WSTUNNEL_VERSION), undefined)
 WSTUNNEL_VERSION := $(shell ./scripts/resolve-wstunnel-version.sh)
 endif
-CLIENT_IMAGE ?= wstunnel-client:$(WSTUNNEL_VERSION)
-SERVER_IMAGE ?= wstunnel-server:$(WSTUNNEL_VERSION)
+IMAGE ?= wstunnel
+IMAGE_REF ?= $(IMAGE):$(WSTUNNEL_VERSION)
 CONTAINER_ENGINE ?= docker
 SERVER_ENV_FILE ?= .env.server
 
@@ -10,17 +10,13 @@ SERVER_ENV_FILE ?= .env.server
 	up-client up-server down-client down-server \
 	logs-client logs-server config-client config-server
 
-build: build-client build-server
-
-build-client:
+build:
 	$(CONTAINER_ENGINE) build \
 		--build-arg WSTUNNEL_VERSION=$(WSTUNNEL_VERSION) \
-		--tag $(CLIENT_IMAGE) .
+		--tag $(IMAGE_REF) .
 
-build-server:
-	$(CONTAINER_ENGINE) build \
-		--build-arg WSTUNNEL_VERSION=$(WSTUNNEL_VERSION) \
-		--tag $(SERVER_IMAGE) ./server
+# Compatibility aliases: both modes now use the same image.
+build-client build-server: build
 
 up-client:
 	$(CONTAINER_ENGINE) compose up --detach --build

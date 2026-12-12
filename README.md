@@ -1,12 +1,19 @@
-# wstunnel 容器使用说明
+# wstunnel 单镜像使用说明
 
-本仓库提供 wstunnel 客户端和服务端容器。默认部署结构：
+本仓库提供一个统一的 wstunnel 容器镜像，通过 `WSTUNNEL_MODE` 选择运行模式：
 
 ```text
-客户端本地端口 -> wstunnel-client -> wss://域名 -> nginx TLS -> wstunnel-server -> 目标服务
+WSTUNNEL_MODE=client  -> 客户端
+WSTUNNEL_MODE=server  -> 服务端
 ```
 
-服务端使用 restrictions 配置校验路径前缀、Basic 认证和目标白名单。构建时自动查询并采用上游最新 Release 版本。
+默认部署结构：
+
+```text
+客户端本地端口 -> wstunnel(client) -> wss://域名 -> nginx TLS -> wstunnel(server) -> 目标服务
+```
+
+客户端和服务端使用同一个镜像。服务端通过 restrictions 配置校验路径前缀、Basic 认证和目标白名单。构建时自动查询并采用上游最新 Release 版本。
 
 ## 文件
 
@@ -14,6 +21,7 @@
 |---|---|
 | 客户端 Compose / 环境变量 | `compose.yaml` / `.env.example` |
 | 服务端 Compose / 环境变量 | `compose.server.yaml` / `.env.server.example` |
+| 统一镜像入口 | `scripts/wstunnel-container-entrypoint.sh` |
 | 服务端访问控制模板 | `server/restrictions.yaml.example` |
 | nginx 配置模板 | `server/nginx/tunnel.example.com.conf` |
 
@@ -26,7 +34,32 @@
 
 以下命令均在仓库根目录执行。
 
-## 1. 部署服务端
+## 1. 获取镜像
+
+从 Docker Hub 拉取：
+
+```bash
+docker pull <username>/wstunnel:latest
+podman pull <username>/wstunnel:latest
+```
+
+将 `<username>` 替换为 Docker Hub 用户名。
+
+后续 Podman 命令默认使用本地构建的 `wstunnel:$WSTUNNEL_VERSION`；如果直接使用 Docker Hub 镜像，将命令末尾的镜像名替换为 `<username>/wstunnel:latest`。
+
+使用 Podman 本地构建统一镜像：
+
+```bash
+WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)"
+
+podman build --pull=missing \
+  --build-arg WSTUNNEL_VERSION="$WSTUNNEL_VERSION" \
+  -t "wstunnel:$WSTUNNEL_VERSION" .
+```
+
+Docker Compose 会在后续启动命令中自动构建同一个镜像。
+
+## 2. 部署服务端
 
 复制访问控制配置：
 
@@ -48,13 +81,11 @@ printf '%s' 'wstunnel:change-me' | base64
 
 客户端填写明文 `user:password`，服务端填写 Base64 结果。修改 restrictions 后会自动热加载。
 
-复制服务端环境变量；端口无特殊需求时可直接使用默认值：
+复制服务端环境变量；文件中的 `WSTUNNEL_MODE=server` 用于选择服务端入口：
 
 ```bash
 cp .env.server.example .env.server
 ```
-
-启动服务端。
 
 Docker Compose：
 
@@ -63,14 +94,10 @@ WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)" \
   docker compose --env-file .env.server -f compose.server.yaml up -d --build
 ```
 
-Podman 原生命令：
+Podman：
 
 ```bash
 WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)"
-
-podman build --pull=missing \
-  --build-arg WSTUNNEL_VERSION="$WSTUNNEL_VERSION" \
-  -t "wstunnel-server:$WSTUNNEL_VERSION" ./server
 
 podman run -d \
   --name wstunnel-server \
@@ -82,7 +109,7 @@ podman run -d \
   --env-file .env.server \
   -v "$PWD/server/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro,Z" \
   -p 127.0.0.1:55443:55443 \
-  "wstunnel-server:$WSTUNNEL_VERSION"
+  "wstunnel:$WSTUNNEL_VERSION"
 ```
 
 查看日志：
@@ -94,7 +121,7 @@ podman logs -f wstunnel-server
 
 服务端默认只发布到 `127.0.0.1:55443`，由主机 nginx 对外提供 TLS。
 
-## 2. 配置 nginx
+## 3. 配置 nginx
 
 TLS 由 nginx 终结，最小配置如下：
 
@@ -127,7 +154,7 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-## 3. 部署客户端
+## 4. 部署客户端
 
 ```bash
 cp .env.example .env
@@ -137,14 +164,13 @@ cp .env.example .env
 
 | 变量 | 说明 |
 |---|---|
+| `WSTUNNEL_MODE` | 必须为 `client` |
 | `WSTUNNEL_SERVER` | 服务端地址，例如 `wss://tunnel.example.com` |
 | `WSTUNNEL_PATH_PREFIX` | 与服务端 `!PathPrefix`、nginx location 一致 |
 | `WSTUNNEL_HTTP_UPGRADE_CREDENTIALS` | 明文 `user:password` |
 | `WSTUNNEL_BIND_IP` | 本地代理端口监听地址 |
 | `WSTUNNEL_FORWARD_COUNT` | 转发规则数量 |
 | `WSTUNNEL_FORWARD_<N>` | 第 N 条转发规则 |
-
-启动客户端。
 
 Docker Compose：
 
@@ -153,14 +179,10 @@ WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)" \
   docker compose up -d --build
 ```
 
-Podman 原生命令：
+Podman：
 
 ```bash
 WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)"
-
-podman build --pull=missing \
-  --build-arg WSTUNNEL_VERSION="$WSTUNNEL_VERSION" \
-  -t "wstunnel-client:$WSTUNNEL_VERSION" .
 
 podman run -d \
   --name wstunnel-client \
@@ -175,7 +197,7 @@ podman run -d \
   -p 0.0.0.0:8101:8101 \
   -p 0.0.0.0:5002:5002 \
   -p 0.0.0.0:55689:55689 \
-  "wstunnel-client:$WSTUNNEL_VERSION"
+  "wstunnel:$WSTUNNEL_VERSION"
 ```
 
 如修改了 `WSTUNNEL_BIND_IP`，同步替换 `podman run -p` 中的 `0.0.0.0`。查看日志：
@@ -185,7 +207,9 @@ docker compose logs -f wstunnel-client
 podman logs -f wstunnel-client
 ```
 
-## 4. 修改转发
+同一台主机需要同时运行客户端和服务端时，直接使用同一镜像启动两个容器即可。
+
+## 5. 修改转发
 
 新增一条转发需要同时修改：
 
@@ -202,7 +226,7 @@ podman rm -f wstunnel-client
 
 使用 Podman 时，重新执行前面的 `podman run` 命令。
 
-## 5. 常用操作
+## 6. 常用操作
 
 Docker Compose：
 
@@ -233,16 +257,17 @@ podman rm wstunnel-server
 ss -lntp | grep -E '55443|2223|10001|10000|8101|5002|55689'
 ```
 
-## 6. 故障排查
+## 7. 故障排查
 
 | 现象 | 检查项 |
 |---|---|
+| 容器提示 `WSTUNNEL_MODE must be client or server` | 环境文件是否设置正确的 `WSTUNNEL_MODE` |
 | nginx 返回 `400` | 路径前缀、Basic 认证、restrictions 是否一致 |
 | nginx 返回 `502` | 服务端是否运行，`127.0.0.1:55443` 是否可访问 |
 | 隧道连接成功但目标不可用 | 目标 `host`、`port`、`cidr` 是否在白名单中 |
 | 本地端口无法连接 | `WSTUNNEL_BIND_IP`、Compose 或 Podman 端口映射、主机防火墙 |
 
-## 7. 安全注意
+## 8. 安全注意
 
 - 服务端 `55443` 不要直接暴露到公网。
 - 客户端代理端口不需要外部访问时，将 `WSTUNNEL_BIND_IP` 改为 `127.0.0.1`。

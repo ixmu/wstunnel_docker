@@ -1,6 +1,12 @@
 .env
+.env.*
 .git
 .gitignore
 README.md
 compose.yaml
+compose.server.yaml
 Makefile
+docs
+server/nginx
+server/restrictions.yaml
+server/restrictions.yaml.example

@@ -3,10 +3,10 @@ name: wstunnel-server
 services:
   wstunnel-server:
     build:
-      context: ./server
+      context: .
       args:
         WSTUNNEL_VERSION: "${WSTUNNEL_VERSION:-latest}"
-    image: "wstunnel-server:${WSTUNNEL_VERSION:-latest}"
+    image: "wstunnel:${WSTUNNEL_VERSION:-latest}"
     container_name: wstunnel-server
     restart: unless-stopped
     stop_grace_period: 10s
@@ -16,6 +16,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
+      WSTUNNEL_MODE: "${WSTUNNEL_MODE:-server}"
       RUST_LOG: "${WSTUNNEL_LOG_LEVEL:-INFO}"
       NO_COLOR: "true"
       WSTUNNEL_SERVER_LISTEN: "${WSTUNNEL_SERVER_LISTEN:-ws://0.0.0.0:55443}"
