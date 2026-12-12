@@ -33,8 +33,8 @@ docker run -d \
   --read-only \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
-  --env-file .env.client \
-  -p 127.0.0.1:8080:8080 \
+  --network host \
+  --env-file "$PWD/.env.client" \
   docker.io/xlousp/wstunnel:latest
 ```
 
@@ -45,12 +45,12 @@ podman run -d \
   --read-only \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
-  --env-file .env.client \
-  -p 127.0.0.1:8080:8080 \
+  --network host \
+  --env-file "$PWD/.env.client" \
   docker.io/xlousp/wstunnel:latest
 ```
 
-每条 `WSTUNNEL_FORWARD_<N>` 的本地端口都需要对应的 `-p`/`--publish` 映射。
+容器使用 host 网络，`WSTUNNEL_FORWARD_<N>` 中的监听地址和端口直接作用于主机，不需要 `-p`/`--publish`。
 
 客户端常用变量：
 
@@ -80,7 +80,7 @@ printf '%s' 'wstunnel:change-me' | base64
 
 ```dotenv
 WSTUNNEL_MODE=server
-WSTUNNEL_SERVER_LISTEN=ws://0.0.0.0:55443
+WSTUNNEL_SERVER_LISTEN=ws://127.0.0.1:55443
 WSTUNNEL_RESTRICT_CONFIG=/etc/wstunnel/restrictions.yaml
 ```
 
@@ -92,9 +92,9 @@ docker run -d \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
   --tmpfs /tmp \
-  --env-file .env.server \
+  --network host \
+  --env-file "$PWD/.env.server" \
   -v "$PWD/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro" \
-  -p 127.0.0.1:55443:55443 \
   docker.io/xlousp/wstunnel:latest
 ```
 
@@ -106,11 +106,13 @@ podman run -d \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
   --tmpfs /tmp \
-  --env-file .env.server \
+  --network host \
+  --env-file "$PWD/.env.server" \
   -v "$PWD/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro,Z" \
-  -p 127.0.0.1:55443:55443 \
   docker.io/xlousp/wstunnel:latest
 ```
+
+服务端使用 host 网络并监听 `127.0.0.1:55443`，仅供同一台主机上的 nginx 访问。
 
 ### 最小 nginx 配置
 
@@ -132,7 +134,7 @@ location /cdn-socket-stream/ {
 ## 安全说明
 
 - 服务端 `55443` 不要直接暴露到公网，应由 nginx 提供 HTTPS/WSS。
-- 客户端代理端口不需要外部访问时，只绑定到 `127.0.0.1`。
+- 客户端代理端口不需要外部访问时，将 `WSTUNNEL_FORWARD_<N>` 的监听地址改为 `127.0.0.1`。
 - Basic 凭据会出现在容器环境变量和进程参数中，请限制主机访问权限。
 - 不要将包含真实凭据的 restrictions 文件提交到 Git。
 

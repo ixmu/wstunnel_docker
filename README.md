@@ -15,6 +15,8 @@ WSTUNNEL_MODE=server  -> 服务端
 
 客户端和服务端使用同一个镜像。服务端通过 restrictions 配置校验路径前缀、Basic 认证和目标白名单。构建时自动查询并采用上游最新 Release 版本。
 
+容器使用 host 网络，端口由 wstunnel 直接监听在主机上，不再使用 `-p`/`ports` 映射。
+
 ## 要求
 
 - Linux 主机
@@ -61,8 +63,8 @@ cp .env.server.example .env.server
 Docker Compose：
 
 ```bash
-docker compose --env-file .env.server -f compose.server.yaml pull
-docker compose --env-file .env.server -f compose.server.yaml up -d
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml pull
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml up -d
 ```
 
 Podman：
@@ -75,20 +77,20 @@ podman run -d \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
   --tmpfs /tmp \
-  --env-file .env.server \
+  --network host \
+  --env-file "$PWD/.env.server" \
   -v "$PWD/server/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro,Z" \
-  -p 127.0.0.1:55443:55443 \
   docker.io/xlousp/wstunnel:latest
 ```
 
 查看日志：
 
 ```bash
-docker compose --env-file .env.server -f compose.server.yaml logs -f wstunnel-server
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml logs -f wstunnel-server
 podman logs -f wstunnel-server
 ```
 
-服务端默认只发布到 `127.0.0.1:55443`，由主机 nginx 对外提供 TLS。
+服务端默认直接监听 `127.0.0.1:55443`，由同一台主机上的 nginx 对外提供 TLS。
 
 ## 3. 配置 nginx
 
@@ -137,15 +139,14 @@ cp .env.example .env
 | `WSTUNNEL_SERVER` | 服务端地址，例如 `wss://tunnel.example.com` |
 | `WSTUNNEL_PATH_PREFIX` | 与服务端 `!PathPrefix`、nginx location 一致 |
 | `WSTUNNEL_HTTP_UPGRADE_CREDENTIALS` | 明文 `user:password` |
-| `WSTUNNEL_BIND_IP` | 本地代理端口监听地址 |
 | `WSTUNNEL_FORWARD_COUNT` | 转发规则数量 |
 | `WSTUNNEL_FORWARD_<N>` | 第 N 条转发规则 |
 
 Docker Compose：
 
 ```bash
-docker compose pull
-docker compose up -d
+docker compose --env-file "$PWD/.env" pull
+docker compose --env-file "$PWD/.env" up -d
 ```
 
 Podman：
@@ -157,20 +158,15 @@ podman run -d \
   --read-only \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
-  --env-file .env \
-  -p 0.0.0.0:2223:2223 \
-  -p 0.0.0.0:10001:10001 \
-  -p 0.0.0.0:10000:10000 \
-  -p 0.0.0.0:8101:8101 \
-  -p 0.0.0.0:5002:5002 \
-  -p 0.0.0.0:55689:55689 \
+  --network host \
+  --env-file "$PWD/.env" \
   docker.io/xlousp/wstunnel:latest
 ```
 
-如修改了 `WSTUNNEL_BIND_IP`，同步替换 `podman run -p` 中的 `0.0.0.0`。查看日志：
+客户端使用 host 网络后，`WSTUNNEL_FORWARD_<N>` 中的监听地址就是主机监听地址。仅需要本机访问时，将 `0.0.0.0` 改为 `127.0.0.1`。查看日志：
 
 ```bash
-docker compose logs -f wstunnel-client
+docker compose --env-file "$PWD/.env" logs -f wstunnel-client
 podman logs -f wstunnel-client
 ```
 
@@ -181,13 +177,12 @@ podman logs -f wstunnel-client
 新增一条转发需要同时修改：
 
 1. `.env` 中的 `WSTUNNEL_FORWARD_<N>` 和 `WSTUNNEL_FORWARD_COUNT`
-2. `compose.yaml` 的 `ports`，或 `podman run -p` 中的端口映射
-3. `server/restrictions.yaml` 中的目标 `host`、`port` 和 `cidr`
+2. `server/restrictions.yaml` 中的目标 `host`、`port` 和 `cidr`
 
 重建客户端容器使环境变量生效：
 
 ```bash
-docker compose up -d --force-recreate
+docker compose --env-file "$PWD/.env" up -d --force-recreate
 podman rm -f wstunnel-client
 ```
 
@@ -199,12 +194,12 @@ Docker Compose：
 
 ```bash
 # 客户端
-docker compose restart wstunnel-client
-docker compose down
+docker compose --env-file "$PWD/.env" restart wstunnel-client
+docker compose --env-file "$PWD/.env" down
 
 # 服务端
-docker compose --env-file .env.server -f compose.server.yaml restart wstunnel-server
-docker compose --env-file .env.server -f compose.server.yaml down
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml restart wstunnel-server
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml down
 ```
 
 Podman：
@@ -232,11 +227,11 @@ ss -lntp | grep -E '55443|2223|10001|10000|8101|5002|55689'
 | nginx 返回 `400` | 路径前缀、Basic 认证、restrictions 是否一致 |
 | nginx 返回 `502` | 服务端是否运行，`127.0.0.1:55443` 是否可访问 |
 | 隧道连接成功但目标不可用 | 目标 `host`、`port`、`cidr` 是否在白名单中 |
-| 本地端口无法连接 | `WSTUNNEL_BIND_IP`、Compose 或 Podman 端口映射、主机防火墙 |
+| 本地端口无法连接 | `WSTUNNEL_FORWARD_<N>` 的监听地址和端口、主机防火墙、端口占用 |
 
 ## 8. 安全注意
 
 - 服务端 `55443` 不要直接暴露到公网。
-- 客户端代理端口不需要外部访问时，将 `WSTUNNEL_BIND_IP` 改为 `127.0.0.1`。
+- 客户端代理端口不需要外部访问时，将 `WSTUNNEL_FORWARD_<N>` 的监听地址改为 `127.0.0.1`。
 - Basic 凭据会出现在客户端环境变量和进程参数中，请限制主机访问权限。
 - 不要提交真实的 `server/restrictions.yaml`，该文件已加入 `.gitignore`。

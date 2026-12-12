@@ -4,7 +4,8 @@ endif
 IMAGE ?= docker.io/xlousp/wstunnel
 IMAGE_REF ?= $(IMAGE):$(WSTUNNEL_VERSION)
 CONTAINER_ENGINE ?= docker
-SERVER_ENV_FILE ?= .env.server
+CLIENT_ENV_FILE ?= $(CURDIR)/.env
+SERVER_ENV_FILE ?= $(CURDIR)/.env.server
 
 .PHONY: build build-client build-server \
 	up-client up-server down-client down-server \
@@ -19,8 +20,8 @@ build:
 build-client build-server: build
 
 up-client:
-	$(CONTAINER_ENGINE) compose pull
-	$(CONTAINER_ENGINE) compose up --detach
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) pull
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) up --detach
 
 up-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
@@ -29,21 +30,22 @@ up-server:
 		-f compose.server.yaml up --detach
 
 down-client:
-	$(CONTAINER_ENGINE) compose down
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) down
 
 down-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
 		-f compose.server.yaml down
 
 logs-client:
-	$(CONTAINER_ENGINE) compose logs --follow wstunnel-client
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) \
+		logs --follow wstunnel-client
 
 logs-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
 		-f compose.server.yaml logs --follow wstunnel-server
 
 config-client:
-	$(CONTAINER_ENGINE) compose config
+	$(CONTAINER_ENGINE) compose --env-file $(CLIENT_ENV_FILE) config
 
 config-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
