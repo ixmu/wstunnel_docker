@@ -1,5 +1,7 @@
 # wstunnel 容器仓库
 
+[![Publish Docker Hub images](https://github.com/ixmu/wstunnel_docker/actions/workflows/dockerhub.yml/badge.svg)](https://github.com/ixmu/wstunnel_docker/actions/workflows/dockerhub.yml)
+
 将 `ixmu/Note` 中的 wstunnel systemd/Podman 部署整理成可复用的标准 Docker/Podman 镜像与 Compose 配置。
 
 仓库包含：
@@ -36,6 +38,47 @@ Podman：
 ```bash
 make build CONTAINER_ENGINE=podman
 ```
+
+## Docker Hub 自动发布
+
+[GitHub Actions 工作流](.github/workflows/dockerhub.yml) 在以下场景自动构建并推送客户端、服务端镜像：
+
+- 推送 `main` 分支
+- 推送 `v*` 标签
+- 手动执行 `workflow_dispatch`
+
+工作流使用 Buildx 并行构建 `linux/amd64` 和 `linux/arm64`，目标镜像为：
+
+```text
+docker.io/<DOCKERHUB_USERNAME>/wstunnel-client
+docker.io/<DOCKERHUB_USERNAME>/wstunnel-server
+```
+
+自动生成的标签：
+
+- `latest`：默认分支及手动发布
+- `main`：`main` 分支构建
+- `v11.1.0`：当前固定的 upstream 版本
+- `sha-<短提交号>`：每次构建
+- Git 标签名称：发布 `v*` 标签时
+
+### 配置 GitHub Secrets
+
+在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中添加：
+
+| Secret | 内容 |
+|---|---|
+| `DOCKERHUB_USERNAME` | Docker Hub 用户名或组织命名空间 |
+| `DOCKERHUB_TOKEN` | Docker Hub Access Token，至少具有 Read & Write 权限 |
+
+也可以使用 GitHub CLI 录入；命令会交互式提示输入 Secret：
+
+```bash
+gh secret set DOCKERHUB_USERNAME --repo ixmu/wstunnel_docker
+gh secret set DOCKERHUB_TOKEN --repo ixmu/wstunnel_docker
+```
+
+配置完成后，在 **Actions → Publish Docker Hub images → Run workflow** 手动触发首次构建。请勿使用 Docker Hub 账号密码，应创建专用 Access Token。
 
 ## 启动客户端
 
