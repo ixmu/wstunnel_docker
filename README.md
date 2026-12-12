@@ -69,32 +69,33 @@ docker compose --env-file .env.server -f compose.server.yaml logs -f wstunnel-se
 
 ## 2. 配置 nginx
 
-复制配置并替换以下内容：
+TLS 由 nginx 终结，最小配置如下：
 
-```bash
-cp server/nginx/tunnel.example.com.conf /tmp/tunnel.example.com.conf
+```nginx
+server {
+    listen 443 ssl;
+    server_name tunnel.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/tunnel.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/tunnel.example.com/privkey.pem;
+
+    location /cdn-socket-stream/ {
+        proxy_pass http://127.0.0.1:55443;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+        proxy_buffering off;
+    }
+}
 ```
 
-- `tunnel.example.com`
-- `/cdn-socket-stream/`
-- TLS 证书路径
-- 真站根目录
-
-Debian/Ubuntu：
+按实际环境修改 `server_name`、证书路径和 `location`。`location` 必须与客户端 `WSTUNNEL_PATH_PREFIX` 一致，末尾保留 `/`；服务端端口变化时同步修改 `proxy_pass`。
 
 ```bash
-sudo install -Dm644 /tmp/tunnel.example.com.conf \
-  /etc/nginx/sites-available/tunnel.example.com.conf
-sudo ln -sfn /etc/nginx/sites-available/tunnel.example.com.conf \
-  /etc/nginx/sites-enabled/tunnel.example.com.conf
-sudo nginx -t
-sudo systemctl reload nginx
-```
-
-RHEL/openEuler：
-
-```bash
-sudo install -Dm644 /tmp/tunnel.example.com.conf /etc/nginx/conf.d/wstunnel.conf
 sudo nginx -t
 sudo systemctl reload nginx
 ```
