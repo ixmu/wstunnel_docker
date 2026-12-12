@@ -13,7 +13,7 @@ WSTUNNEL_MODE=server  -> 服务端
 客户端本地端口 -> wstunnel(client) -> wss://域名 -> nginx TLS -> wstunnel(server) -> 目标服务
 ```
 
-构建时自动检测 [erebe/wstunnel](https://github.com/erebe/wstunnel) 最新 Release 版本，不固定版本号。
+构建时自动检测 [erebe/wstunnel](https://github.com/erebe/wstunnel) 最新 Release 版本，不固定版本号。镜像标签仅保留 `latest` 和发行版本标签（例如 `v11.1.0`）。
 
 ## 文件说明
 

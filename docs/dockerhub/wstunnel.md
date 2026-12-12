@@ -7,7 +7,7 @@
 
 镜像名称：`docker.io/xlousp/wstunnel:latest`
 
-CI 自动检测 [erebe/wstunnel](https://github.com/erebe/wstunnel) 最新 Release 版本，构建 `linux/amd64` 和 `linux/arm64` 镜像。
+CI 自动检测 [erebe/wstunnel](https://github.com/erebe/wstunnel) 最新 Release 版本，构建 `linux/amd64` 和 `linux/arm64` 镜像。镜像标签仅保留 `latest` 和发行版本标签（例如 `v11.1.0`）。
 
 ## 拉取镜像
 

@@ -68,9 +68,6 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.version.outputs.version }}
-            type=sha,prefix=sha-
-            type=ref,event=branch
-            type=ref,event=tag
           labels: |
             org.opencontainers.image.title=wstunnel
             org.opencontainers.image.description=Single wstunnel container for client or server mode
@@ -91,6 +88,71 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=wstunnel
           cache-to: type=gha,mode=max,scope=wstunnel
+
+      - name: Remove non-release Docker Hub tags
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          repository="https://hub.docker.com/v2/repositories/${DOCKERHUB_USERNAME}/wstunnel"
+          login_response="$(curl -fsSL --retry 3 --retry-delay 2 \
+            -H "Content-Type: application/json" \
+            -X POST \
+            -d "$(jq -n \
+              --arg username "$DOCKERHUB_USERNAME" \
+              --arg password "$DOCKERHUB_TOKEN" \
+              '{username: $username, password: $password}')" \
+            https://hub.docker.com/v2/users/login/ || true)"
+          api_token="$(jq -er '.token // empty' <<< "$login_response" 2>/dev/null || true)"
+
+          auth_args=()
+          if [[ -n "$api_token" ]]; then
+            auth_args=(-H "Authorization: JWT ${api_token}")
+          else
+            echo "Docker Hub token login failed; trying Basic authentication."
+            auth_args=(-u "${DOCKERHUB_USERNAME}:${DOCKERHUB_TOKEN}")
+          fi
+
+          next_url="${repository}/tags/?page_size=100"
+          legacy_tags=()
+          while [[ -n "$next_url" && "$next_url" != "null" ]]; do
+            response="$(curl -fsSL --retry 3 --retry-delay 2 "${auth_args[@]}" "$next_url")"
+            while IFS= read -r tag; do
+              [[ -n "$tag" ]] && legacy_tags+=("$tag")
+            done < <(
+              jq -r '
+                .results[].name
+                | select(
+                    . != "latest"
+                    and (test("^v[0-9]+(\\.[0-9]+){1,2}([.-].*)?$") | not)
+                  )
+              ' <<< "$response"
+            )
+            next_url="$(jq -r '.next // empty' <<< "$response")"
+          done
+
+          if (( ${#legacy_tags[@]} == 0 )); then
+            echo "No non-release Docker Hub tags need to be removed."
+            exit 0
+          fi
+
+          printf 'Removing Docker Hub tags: %s\n' "${legacy_tags[*]}"
+          for tag in "${legacy_tags[@]}"; do
+            encoded_tag="$(jq -rn --arg tag "$tag" '$tag | @uri')"
+            status_code="$(curl -sS -o /dev/null -w '%{http_code}' \
+              "${auth_args[@]}" -X DELETE "${repository}/tags/${encoded_tag}/")"
+            case "$status_code" in
+              2*) echo "Removed ${tag}." ;;
+              404) echo "${tag} was already removed." ;;
+              *)
+                echo "::error::Failed to remove Docker Hub tag ${tag} (HTTP ${status_code})."
+                exit 1
+                ;;
+            esac
+          done
 
       - name: Update Docker Hub overview
         uses: peter-evans/dockerhub-description@v4
