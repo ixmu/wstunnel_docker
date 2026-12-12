@@ -100,3 +100,57 @@ jobs:
           repository: ${{ secrets.DOCKERHUB_USERNAME }}/wstunnel
           readme-filepath: docs/dockerhub/wstunnel.md
           short-description: Single wstunnel container for client or server mode
+
+  prune:
+    name: Keep latest 15 workflow runs
+    needs: publish
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+
+    steps:
+      - name: Delete old workflow runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          keep=15
+          workflow_path=".github/workflows/dockerhub.yml"
+          current_run_id="${{ github.run_id }}"
+
+          mapfile -t runs < <(
+            gh api --paginate \
+              -H "Accept: application/vnd.github+json" \
+              "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" \
+              --jq ".workflow_runs[] | select(.path == \"${workflow_path}\") | \"\(.created_at)\t\(.id)\t\(.status)\"" \
+              | sort -r
+          )
+
+          echo "Found ${#runs[@]} workflow runs; keeping the latest ${keep}."
+
+          if (( ${#runs[@]} <= keep )); then
+            echo "No workflow runs need to be removed."
+            exit 0
+          fi
+
+          for record in "${runs[@]:keep}"; do
+            IFS=$'\t' read -r created_at run_id status <<< "$record"
+
+            if [[ "$run_id" == "$current_run_id" ]]; then
+              echo "Skipping current workflow run ${run_id}."
+              continue
+            fi
+
+            if [[ "$status" != "completed" ]]; then
+              echo "Skipping active workflow run ${run_id} (${status})."
+              continue
+            fi
+
+            echo "Deleting workflow run ${run_id} from ${created_at}."
+            gh api --method DELETE \
+              -H "Accept: application/vnd.github+json" \
+              "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}"
+          done
