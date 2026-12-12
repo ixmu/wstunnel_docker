@@ -1,22 +1,49 @@
 WSTUNNEL_VERSION ?= v11.1.0
-IMAGE ?= wstunnel-client:$(WSTUNNEL_VERSION)
+CLIENT_IMAGE ?= wstunnel-client:$(WSTUNNEL_VERSION)
+SERVER_IMAGE ?= wstunnel-server:$(WSTUNNEL_VERSION)
 CONTAINER_ENGINE ?= docker
+SERVER_ENV_FILE ?= .env.server
 
-.PHONY: build up down logs config
+.PHONY: build build-client build-server \
+	up-client up-server down-client down-server \
+	logs-client logs-server config-client config-server
 
-build:
+build: build-client build-server
+
+build-client:
 	$(CONTAINER_ENGINE) build \
 		--build-arg WSTUNNEL_VERSION=$(WSTUNNEL_VERSION) \
-		--tag $(IMAGE) .
+		--tag $(CLIENT_IMAGE) .
 
-up:
+build-server:
+	$(CONTAINER_ENGINE) build \
+		--build-arg WSTUNNEL_VERSION=$(WSTUNNEL_VERSION) \
+		--tag $(SERVER_IMAGE) ./server
+
+up-client:
 	$(CONTAINER_ENGINE) compose up --detach --build
 
-down:
+up-server:
+	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
+		-f compose.server.yaml up --detach --build
+
+down-client:
 	$(CONTAINER_ENGINE) compose down
 
-logs:
+down-server:
+	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
+		-f compose.server.yaml down
+
+logs-client:
 	$(CONTAINER_ENGINE) compose logs --follow wstunnel-client
 
-config:
+logs-server:
+	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
+		-f compose.server.yaml logs --follow wstunnel-server
+
+config-client:
 	$(CONTAINER_ENGINE) compose config
+
+config-server:
+	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
+		-f compose.server.yaml config

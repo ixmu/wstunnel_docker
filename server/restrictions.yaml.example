@@ -1,0 +1,79 @@
+# wstunnel 服务端白名单示例（--restrict-config 指向本文件）
+# 默认全部拒绝；match 内条件为 AND，allow 内规则为 OR。
+# !PathPrefix 只匹配升级 URI 的首段，不包含 /events。
+# 修改后 wstunnel 会热加载，无需重启容器。
+#
+# 使用前必须替换：
+#   cdn-socket-stream                          -> 客户端 WSTUNNEL_PATH_PREFIX
+#   d3N0dW5uZWw6Y2hhbmdlLW1l                    -> base64("user:password")
+restrictions:
+  - name: "auth-tunnels"
+    description: "路径前缀 + Basic 双鉴权，仅放行参考配置中的 6 条目标"
+    match:
+      - !PathPrefix "^cdn-socket-stream$"
+      - !Authorization "^[Bb]asic +d3N0dW5uZWw6Y2hhbmdlLW1l$"
+    allow:
+      # 本地 2223 -> gw.pyproxy.com:2222
+      - !Tunnel
+        protocol:
+          - Tcp
+          - Udp
+        port:
+          - "2222"
+        host: "^gw\\.pyproxy\\.com$"
+        cidr:
+          - "0.0.0.0/0"
+          - "::/0"
+      # 本地 10001 -> hk.rp.linkup.onl:10000
+      - !Tunnel
+        protocol:
+          - Tcp
+          - Udp
+        port:
+          - "10000"
+        host: "^hk\\.rp\\.linkup\\.onl$"
+        cidr:
+          - "0.0.0.0/0"
+          - "::/0"
+      # 本地 8101 -> proxy.momoproxy.com:8100
+      - !Tunnel
+        protocol:
+          - Tcp
+          - Udp
+        port:
+          - "8100"
+        host: "^proxy\\.momoproxy\\.com$"
+        cidr:
+          - "0.0.0.0/0"
+          - "::/0"
+      # 本地 5002 -> us.rapidproxy.io:5001
+      - !Tunnel
+        protocol:
+          - Tcp
+          - Udp
+        port:
+          - "5001"
+        host: "^us\\.rapidproxy\\.io$"
+        cidr:
+          - "0.0.0.0/0"
+          - "::/0"
+      # 本地 10000 -> 43.134.70.211:9999
+      - !Tunnel
+        protocol:
+          - Tcp
+          - Udp
+        port:
+          - "9999"
+        host: "^$"
+        cidr:
+          - "43.134.70.211/32"
+      # 本地 55689 -> 45.149.172.51:55688
+      - !Tunnel
+        protocol:
+          - Tcp
+          - Udp
+        port:
+          - "55688"
+        host: "^$"
+        cidr:
+          - "45.149.172.51/32"

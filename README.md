@@ -1,14 +1,43 @@
-# wstunnel 客户端容器
+# wstunnel 容器仓库
 
-参考 `ixmu/Note` 的 `container-wstunnel-client.service`，把 Podman `run` 参数整理成可复用的标准 Docker/Podman 镜像与 Compose 配置。
+将 `ixmu/Note` 中的 wstunnel systemd/Podman 部署整理成可复用的标准 Docker/Podman 镜像与 Compose 配置。
 
-- 基于上游固定版本 `ghcr.io/erebe/wstunnel:v11.1.0` 构建。
-- 保留参考配置中的路径前缀、Basic 认证、TLS 校验和 6 条 TCP 转发。
-- 默认以 bridge 网络 + 明确端口映射运行，不依赖 Linux `--network host`。
-- 凭据通过 `.env` 注入，`.env` 已加入 `.gitignore`。
-- 容器只读根文件系统、移除全部 capability，并启用 `no-new-privileges`。
+仓库包含：
 
-## 标准构建与启动
+| 组件 | 镜像 | 配置 |
+|---|---|---|
+| 客户端 | `wstunnel-client:v11.1.0` | `compose.yaml` / `.env.example` |
+| 服务端 | `wstunnel-server:v11.1.0` | `compose.server.yaml` / `.env.server.example` |
+| 服务端白名单 | — | `server/restrictions.yaml.example` |
+| 主机 nginx | — | `server/nginx/tunnel.example.com.conf` |
+
+两端都基于固定版本 `ghcr.io/erebe/wstunnel:v11.1.0` 构建。默认采用参考文档的“形态 B”：主机 nginx 终结 TLS，服务端容器只监听回环发布的明文 WebSocket，客户端通过 `wss://域名` 连接。
+
+## 标准构建
+
+```bash
+make build CONTAINER_ENGINE=docker
+```
+
+等价于：
+
+```bash
+docker build \
+  --build-arg WSTUNNEL_VERSION=v11.1.0 \
+  -t wstunnel-client:v11.1.0 .
+
+docker build \
+  --build-arg WSTUNNEL_VERSION=v11.1.0 \
+  -t wstunnel-server:v11.1.0 ./server
+```
+
+Podman：
+
+```bash
+make build CONTAINER_ENGINE=podman
+```
+
+## 启动客户端
 
 ```bash
 cp .env.example .env
@@ -16,45 +45,108 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+客户端保留参考 unit 的：
+
+- 路径前缀 `-P cdn-socket-stream`
+- Basic 认证 `--http-upgrade-credentials`
+- TLS 证书校验
+- 6 条 `-L tcp://...` 转发
+- 目标服务地址 `wss://tunnel.example.com`
+
+## 启动服务端（形态 B）
+
+1. 复制并编辑 restriction 配置，替换路径前缀和 Basic 认证的 Base64 值：
+
+```bash
+cp server/restrictions.yaml.example server/restrictions.yaml
+printf '%s' 'wstunnel:change-me' | base64
+# d3N0dW5uZWw6Y2hhbmdlLW1l
+```
+
+`!PathPrefix` 和 `!Authorization` 必须分别与客户端 `.env` 中的
+`WSTUNNEL_PATH_PREFIX`、`WSTUNNEL_HTTP_UPGRADE_CREDENTIALS` 对齐。
+
+2. 复制服务端环境文件并启动：
+
+```bash
+cp .env.server.example .env.server
+docker compose --env-file .env.server -f compose.server.yaml up -d --build
+```
+
+服务端容器默认：
+
+- 监听 `ws://0.0.0.0:55443`
+- 只发布到主机 `127.0.0.1:55443`
+- 通过 `--restrict-config` 加载 `/etc/wstunnel/restrictions.yaml`
+- 以非 root 用户 `app` 运行，只读根文件系统、移除全部 capability
+- 挂载 restriction 文件，修改后由 wstunnel 热加载
+- 路径前缀由 `!PathPrefix` 校验；v11.1.0 中 `-r` 与 `--restrict-config` 互斥，不能同时传入
+
 使用 Podman 时：
 
 ```bash
-podman build --build-arg WSTUNNEL_VERSION=v11.1.0 -t wstunnel-client:v11.1.0 .
-podman compose up -d
+podman build \
+  --build-arg WSTUNNEL_VERSION=v11.1.0 \
+  -t wstunnel-server:v11.1.0 ./server
+
+podman compose --env-file .env.server \
+  -f compose.server.yaml up -d
 ```
 
-也可以直接使用 Makefile：
+## 配置主机 nginx
+
+参考配置位于 [server/nginx/tunnel.example.com.conf](server/nginx/tunnel.example.com.conf)。
+
+部署前至少替换：
+
+- `tunnel.example.com`
+- `/cdn-socket-stream/`
+- Let's Encrypt 证书路径
+- 真站根目录 `/var/www/tunnel.example.com`
+
+典型安装：
 
 ```bash
-make build CONTAINER_ENGINE=docker
-make up CONTAINER_ENGINE=docker
+sudo install -Dm644 server/nginx/tunnel.example.com.conf \
+  /etc/nginx/sites-available/tunnel.example.com.conf
+sudo ln -s /etc/nginx/sites-available/tunnel.example.com.conf \
+  /etc/nginx/sites-enabled/tunnel.example.com.conf
+sudo nginx -t
+sudo systemctl reload nginx
 ```
 
-检查状态与日志：
+RHEL/openEuler 可直接放到 `/etc/nginx/conf.d/wstunnel.conf`。
 
-```bash
-docker compose ps
-docker compose logs -f wstunnel-client
-```
-
-## 与参考 unit 的对应关系
+## 服务端与参考 unit 的对应关系
 
 | 参考 unit | 本容器 |
 |---|---|
-| `ghcr.io/erebe/wstunnel:latest` | 固定版本 `v11.1.0`，可通过 `WSTUNNEL_VERSION` 覆盖 |
-| `-P cdn-socket-stream` | `WSTUNNEL_PATH_PREFIX` |
-| `--http-upgrade-credentials 'wstunnel:...'` | `WSTUNNEL_HTTP_UPGRADE_CREDENTIALS` |
-| `--tls-verify-certificate` | `WSTUNNEL_TLS_VERIFY_CERTIFICATE=true` |
-| 6 个 `-L tcp://...` | `WSTUNNEL_FORWARD_1..6` |
-| `wss://tunnel.example.com` | `WSTUNNEL_SERVER` |
-| `--network host` | Compose `ports`，监听地址由 `WSTUNNEL_BIND_IP` 控制 |
-| `Restart=always`, `RestartSec=5` | `restart: unless-stopped` |
+| `ghcr.io/erebe/wstunnel:latest` | 固定版本 `v11.1.0` |
+| `--restrict-config /etc/wstunnel/restrictions.yaml` | 只读挂载 `server/restrictions.yaml` |
+| `ws://[::]:55443` | `WSTUNNEL_SERVER_LISTEN=ws://0.0.0.0:55443` |
+| `-p 127.0.0.1:55443:55443` | `WSTUNNEL_PUBLISH_BIND=127.0.0.1` |
+| `--user 0:0` | 默认使用镜像内的 `app` 用户 |
+| `--network podmanv6` | Compose bridge 网络 |
+| `Restart=always` | `restart: unless-stopped` |
 
-## 可选配置
+默认服务端只放行参考配置中的 6 个目标 `host:port`/`cidr`，且同时要求路径前缀与 Basic 认证。
+
+## 形态 A：wstunnel 自己终结 TLS
+
+如需退回到参考文档的形态 A：
+
+```dotenv
+WSTUNNEL_SERVER_LISTEN=wss://0.0.0.0:55443
+WSTUNNEL_PUBLISH_BIND=0.0.0.0
+WSTUNNEL_SERVER_TLS_CERTIFICATE=/etc/wstunnel/fullchain.pem
+WSTUNNEL_SERVER_TLS_PRIVATE_KEY=/etc/wstunnel/privkey.pem
+```
+
+再通过 `compose.server.yaml` 的 override 挂载证书文件。由于容器默认以 `app` 用户运行，私钥必须对该用户可读；否则应调整挂载权限或在 override 中显式指定用户。客户端地址同时改为 `wss://tunnel.example.com:55443`，完全绕开主机 nginx。
+
+## 可选客户端配置
 
 ### 私有 CA
-
-把 CA 挂载进容器并设置 OpenSSL 信任文件：
 
 ```yaml
 services:
@@ -65,16 +157,14 @@ services:
       SSL_CERT_FILE: /etc/ssl/certs/wstunnel-ca.pem
 ```
 
-可写入 `compose.override.yaml`，再执行 `docker compose up -d`。
-
 ### mTLS
-
-在 `compose.override.yaml` 中挂载证书文件，并设置：
 
 ```dotenv
 WSTUNNEL_TLS_CERTIFICATE=/etc/wstunnel/client.crt
 WSTUNNEL_TLS_PRIVATE_KEY=/etc/wstunnel/client.key
 ```
+
+证书需通过 Compose override 挂载到容器。
 
 ### 空闲重连与 IPv4 优先
 
@@ -83,24 +173,21 @@ WSTUNNEL_WEBSOCKET_PING_FREQUENCY=15s
 WSTUNNEL_DNS_RESOLVER_PREFER_IPV4=true
 ```
 
-## 扩展转发
+## 扩展目标与转发
 
-参考 unit 的端口已固定映射。增加转发时，同时设置 `WSTUNNEL_FORWARD_COUNT`、新增 `WSTUNNEL_FORWARD_<N>`，并增加对应的 Compose 端口映射。例如：
+客户端新增转发时，需要同时：
 
-```dotenv
-WSTUNNEL_FORWARD_COUNT=7
-WSTUNNEL_FORWARD_7=tcp://0.0.0.0:8443:example.com:443
-```
+1. 增加 `WSTUNNEL_FORWARD_<N>`，并调整 `WSTUNNEL_FORWARD_COUNT`
+2. 在 `compose.yaml` 增加对应端口映射
+3. 在 `server/restrictions.yaml` 增加对应的 `!Tunnel` 目标
 
-```yaml
-services:
-  wstunnel-client:
-    ports:
-      - "${WSTUNNEL_BIND_IP:-0.0.0.0}:8443:8443"
-```
+服务端配置修改后自动热加载。路径前缀或凭据修改后，还需同步更新 nginx location 和客户端 `.env`。
 
 ## 安全注意
 
-这 6 个本地端口是开放代理入口。默认 `WSTUNNEL_BIND_IP=0.0.0.0` 与参考 unit 保持一致；若无需对外提供，改成 `127.0.0.1`，并由主机防火墙限制来源网段。Basic 凭据会同时出现在容器环境和 wstunnel 进程参数中，这与上游客户端的命令行接口一致；能执行 `docker inspect` 或读取宿主机进程信息的用户都可以看到它，应相应限制宿主机访问权限。
-
-密码包含空格、`#`、`$` 等字符时，在 `.env` 中使用单引号包裹，例如 `WSTUNNEL_HTTP_UPGRADE_CREDENTIALS='user:p@ss word'`。
+- 客户端 6 个本地端口是开放代理入口。默认 `WSTUNNEL_BIND_IP=0.0.0.0` 与参考 unit 一致；不需要外部访问时改成 `127.0.0.1` 并限制防火墙来源。
+- 服务端 55443 默认只发布到 `127.0.0.1`，不要直接暴露明文 `ws://`。
+- Basic 凭据会同时出现在客户端容器环境和 wstunnel 进程参数中；能执行 `docker inspect` 或读取宿主机进程信息的用户都可以看到。
+- nginx 日志不要记录 `$http_authorization`。
+- `restrictions.yaml` 修改后应确认路径前缀、Basic Base64、目标白名单均正确；未命中规则时 wstunnel 返回 400。
+- 仓库只跟踪 `server/restrictions.yaml.example`，实际 `server/restrictions.yaml` 已加入 `.gitignore`，避免部署凭据误提交。

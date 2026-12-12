@@ -17,7 +17,7 @@ services:
       - no-new-privileges:true
     environment:
       RUST_LOG: "${WSTUNNEL_LOG_LEVEL:-INFO}"
-      NO_COLOR: "1"
+      NO_COLOR: "true"
       WSTUNNEL_SERVER: "${WSTUNNEL_SERVER:-wss://tunnel.example.com}"
       WSTUNNEL_PATH_PREFIX: "${WSTUNNEL_PATH_PREFIX:-cdn-socket-stream}"
       WSTUNNEL_HTTP_UPGRADE_CREDENTIALS: "${WSTUNNEL_HTTP_UPGRADE_CREDENTIALS:-}"
