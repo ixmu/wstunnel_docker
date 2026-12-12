@@ -21,8 +21,8 @@ WSTUNNEL_MODE=server  -> 服务端
 |---|---|
 | `.env.client.example` | 客户端环境变量模板 |
 | `.env.server.example` | 服务端环境变量模板 |
-| `compose.client.yaml` | 客户端 Docker Compose 配置 |
-| `compose.server.yaml` | 服务端 Docker Compose 配置 |
+| `compose.client.yaml` | 客户端 Podman Compose 配置 |
+| `compose.server.yaml` | 服务端 Podman Compose 配置 |
 | `server/restrictions.yaml.example` | 服务端访问控制示例 |
 
 以下命令均在仓库根目录执行，环境文件使用绝对路径。
@@ -30,7 +30,6 @@ WSTUNNEL_MODE=server  -> 服务端
 ## 拉取镜像
 
 ```bash
-docker pull docker.io/xlousp/wstunnel:latest
 podman pull docker.io/xlousp/wstunnel:latest
 ```
 
@@ -64,27 +63,11 @@ printf '%s' 'wstunnel:change-me' | base64
 cp .env.server.example .env.server
 ```
 
-Docker Compose：
+Podman Compose：
 
 ```bash
-docker compose --env-file "$PWD/.env.server" -f compose.server.yaml pull
-docker compose --env-file "$PWD/.env.server" -f compose.server.yaml up -d
-```
-
-Docker：
-
-```bash
-docker run -d \
-  --name wstunnel-server \
-  --restart=unless-stopped \
-  --read-only \
-  --cap-drop=ALL \
-  --security-opt=no-new-privileges \
-  --tmpfs /tmp \
-  --env-file "$PWD/.env.server" \
-  -v "$PWD/server/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro" \
-  -p 127.0.0.1:55443:55443 \
-  docker.io/xlousp/wstunnel:latest
+podman compose --env-file "$PWD/.env.server" -f compose.server.yaml pull
+podman compose --env-file "$PWD/.env.server" -f compose.server.yaml up -d
 ```
 
 Podman：
@@ -139,34 +122,15 @@ cp .env.client.example .env.client
 | `WSTUNNEL_SERVER` | 服务端地址，例如 `wss://tunnel.example.com` |
 | `WSTUNNEL_PATH_PREFIX` | 与服务端 `!PathPrefix`、nginx location 一致 |
 | `WSTUNNEL_HTTP_UPGRADE_CREDENTIALS` | 明文 `user:password` |
-| `WSTUNNEL_BIND_IP` | Compose 发布端口时使用的主机地址 |
+| `WSTUNNEL_BIND_IP` | Podman Compose 发布端口时使用的主机地址 |
 | `WSTUNNEL_FORWARD_COUNT` | 转发规则数量 |
 | `WSTUNNEL_FORWARD_<N>` | 第 N 条转发规则 |
 
-Docker Compose：
+Podman Compose：
 
 ```bash
-docker compose --env-file "$PWD/.env.client" -f compose.client.yaml pull
-docker compose --env-file "$PWD/.env.client" -f compose.client.yaml up -d
-```
-
-Docker：
-
-```bash
-docker run -d \
-  --name wstunnel-client \
-  --restart=unless-stopped \
-  --read-only \
-  --cap-drop=ALL \
-  --security-opt=no-new-privileges \
-  --env-file "$PWD/.env.client" \
-  -p 0.0.0.0:2223:2223 \
-  -p 0.0.0.0:10001:10001 \
-  -p 0.0.0.0:10000:10000 \
-  -p 0.0.0.0:8101:8101 \
-  -p 0.0.0.0:5002:5002 \
-  -p 0.0.0.0:55689:55689 \
-  docker.io/xlousp/wstunnel:latest
+podman compose --env-file "$PWD/.env.client" -f compose.client.yaml pull
+podman compose --env-file "$PWD/.env.client" -f compose.client.yaml up -d
 ```
 
 Podman：
@@ -195,13 +159,13 @@ podman run -d \
 新增或修改转发需要同步调整：
 
 1. `.env.client` 中的 `WSTUNNEL_FORWARD_<N>` 和 `WSTUNNEL_FORWARD_COUNT`
-2. `compose.client.yaml` 的 `ports`，或 `docker run`/`podman run` 的 `-p` 参数
+2. `compose.client.yaml` 的 `ports`，或 `podman run` 的 `-p` 参数
 3. `server/restrictions.yaml` 中的目标 `host`、`port` 和 `cidr`
 
 重建客户端容器：
 
 ```bash
-docker compose --env-file "$PWD/.env.client" -f compose.client.yaml up -d --force-recreate
+podman compose --env-file "$PWD/.env.client" -f compose.client.yaml up -d --force-recreate
 podman rm -f wstunnel-client
 ```
 
@@ -211,14 +175,14 @@ podman rm -f wstunnel-client
 
 ```bash
 # 客户端
-docker compose --env-file "$PWD/.env.client" -f compose.client.yaml restart wstunnel-client
-docker compose --env-file "$PWD/.env.client" -f compose.client.yaml logs -f wstunnel-client
-docker compose --env-file "$PWD/.env.client" -f compose.client.yaml down
+podman compose --env-file "$PWD/.env.client" -f compose.client.yaml restart wstunnel-client
+podman compose --env-file "$PWD/.env.client" -f compose.client.yaml logs -f wstunnel-client
+podman compose --env-file "$PWD/.env.client" -f compose.client.yaml down
 
 # 服务端
-docker compose --env-file "$PWD/.env.server" -f compose.server.yaml restart wstunnel-server
-docker compose --env-file "$PWD/.env.server" -f compose.server.yaml logs -f wstunnel-server
-docker compose --env-file "$PWD/.env.server" -f compose.server.yaml down
+podman compose --env-file "$PWD/.env.server" -f compose.server.yaml restart wstunnel-server
+podman compose --env-file "$PWD/.env.server" -f compose.server.yaml logs -f wstunnel-server
+podman compose --env-file "$PWD/.env.server" -f compose.server.yaml down
 
 # Podman 日志
 podman logs -f wstunnel-client

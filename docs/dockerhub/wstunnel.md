@@ -12,7 +12,6 @@ CI 自动检测 [erebe/wstunnel](https://github.com/erebe/wstunnel) 最新 Relea
 ## 拉取镜像
 
 ```bash
-docker pull docker.io/xlousp/wstunnel:latest
 podman pull docker.io/xlousp/wstunnel:latest
 ```
 
@@ -29,18 +28,6 @@ WSTUNNEL_FORWARD_1=tcp://0.0.0.0:8080:target.example.com:80
 ```
 
 ```bash
-docker run -d \
-  --name wstunnel-client \
-  --restart=unless-stopped \
-  --read-only \
-  --cap-drop=ALL \
-  --security-opt=no-new-privileges \
-  --env-file "$PWD/.env.client" \
-  -p 127.0.0.1:8080:8080 \
-  docker.io/xlousp/wstunnel:latest
-```
-
-```bash
 podman run -d \
   --name wstunnel-client \
   --restart=unless-stopped \
@@ -52,7 +39,7 @@ podman run -d \
   docker.io/xlousp/wstunnel:latest
 ```
 
-每条 `WSTUNNEL_FORWARD_<N>` 的本地端口都需要对应的 `-p` 映射。容器内转发地址保持 `0.0.0.0`；Docker/Podman 直接通过 `-p` 的主机地址控制对外监听。使用 Compose 时可用 `WSTUNNEL_BIND_IP` 统一设置。
+每条 `WSTUNNEL_FORWARD_<N>` 的本地端口都需要对应的 `-p` 映射。容器内转发地址保持 `0.0.0.0`；Podman 直接通过 `-p` 的主机地址控制对外监听。使用 Podman Compose 时可用 `WSTUNNEL_BIND_IP` 统一设置。
 
 ## 服务端模式
 
@@ -72,20 +59,6 @@ printf '%s' 'wstunnel:change-me' | base64
 WSTUNNEL_MODE=server
 WSTUNNEL_SERVER_LISTEN=ws://0.0.0.0:55443
 WSTUNNEL_RESTRICT_CONFIG=/etc/wstunnel/restrictions.yaml
-```
-
-```bash
-docker run -d \
-  --name wstunnel-server \
-  --restart=unless-stopped \
-  --read-only \
-  --cap-drop=ALL \
-  --security-opt=no-new-privileges \
-  --tmpfs /tmp \
-  --env-file "$PWD/.env.server" \
-  -v "$PWD/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro" \
-  -p 127.0.0.1:55443:55443 \
-  docker.io/xlousp/wstunnel:latest
 ```
 
 ```bash
@@ -124,7 +97,7 @@ location /cdn-socket-stream/ {
 ## 安全提示
 
 - 服务端 `55443` 默认只发布到 `127.0.0.1`，不要直接暴露到公网。
-- 客户端端口不需要公网访问时，将 `-p` 的主机地址（Compose 为 `WSTUNNEL_BIND_IP`）改为 `127.0.0.1`。
+- 客户端端口不需要公网访问时，将 `-p` 的主机地址（Podman Compose 为 `WSTUNNEL_BIND_IP`）改为 `127.0.0.1`。
 - Basic 凭据会出现在容器环境变量和进程参数中，请限制主机访问权限。
 - 不要提交包含真实凭据的 restrictions 文件。
 

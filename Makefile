@@ -3,7 +3,7 @@ WSTUNNEL_VERSION := $(shell ./scripts/resolve-wstunnel-version.sh)
 endif
 IMAGE ?= docker.io/xlousp/wstunnel
 IMAGE_REF ?= $(IMAGE):$(WSTUNNEL_VERSION)
-CONTAINER_ENGINE ?= docker
+CONTAINER_ENGINE ?= podman
 CLIENT_ENV_FILE ?= $(CURDIR)/.env.client
 SERVER_ENV_FILE ?= $(CURDIR)/.env.server
 CLIENT_COMPOSE_FILE ?= $(CURDIR)/compose.client.yaml
