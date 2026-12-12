@@ -10,11 +10,9 @@ CI 构建时自动检测并采用 [erebe/wstunnel](https://github.com/erebe/wstu
 ## 拉取镜像
 
 ```bash
-docker pull <username>/wstunnel:latest
-podman pull <username>/wstunnel:latest
+docker pull docker.io/xlousp/wstunnel:latest
+podman pull docker.io/xlousp/wstunnel:latest
 ```
-
-将 `<username>` 替换为 Docker Hub 用户名。
 
 ## 客户端模式
 
@@ -37,7 +35,7 @@ docker run -d \
   --security-opt=no-new-privileges \
   --env-file .env.client \
   -p 127.0.0.1:8080:8080 \
-  <username>/wstunnel:latest
+  docker.io/xlousp/wstunnel:latest
 ```
 
 ```bash
@@ -49,7 +47,7 @@ podman run -d \
   --security-opt=no-new-privileges \
   --env-file .env.client \
   -p 127.0.0.1:8080:8080 \
-  <username>/wstunnel:latest
+  docker.io/xlousp/wstunnel:latest
 ```
 
 每条 `WSTUNNEL_FORWARD_<N>` 的本地端口都需要对应的 `-p`/`--publish` 映射。
@@ -97,7 +95,7 @@ docker run -d \
   --env-file .env.server \
   -v "$PWD/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro" \
   -p 127.0.0.1:55443:55443 \
-  <username>/wstunnel:latest
+  docker.io/xlousp/wstunnel:latest
 ```
 
 ```bash
@@ -111,7 +109,7 @@ podman run -d \
   --env-file .env.server \
   -v "$PWD/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro,Z" \
   -p 127.0.0.1:55443:55443 \
-  <username>/wstunnel:latest
+  docker.io/xlousp/wstunnel:latest
 ```
 
 ### 最小 nginx 配置

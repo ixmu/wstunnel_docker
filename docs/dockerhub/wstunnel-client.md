@@ -1,12 +1,12 @@
 # wstunnel-client（已弃用）
 
-> 此独立镜像不再更新。请改用 `<username>/wstunnel:latest`，并设置 `WSTUNNEL_MODE=client`。
+> 此独立镜像不再更新。请改用 `docker.io/xlousp/wstunnel:latest`，并设置 `WSTUNNEL_MODE=client`。
 
-旧标签仍保留在 Docker Hub，但新版本只发布到统一的 `wstunnel` 镜像。
+旧标签仍保留在 Docker Hub，但新版本只发布到 `docker.io/xlousp/wstunnel`。
 
 ```bash
-docker pull <username>/wstunnel:latest
-podman pull <username>/wstunnel:latest
+docker pull docker.io/xlousp/wstunnel:latest
+podman pull docker.io/xlousp/wstunnel:latest
 ```
 
 ```dotenv
@@ -23,7 +23,7 @@ podman run -d \
   --name wstunnel-client \
   --env-file .env.client \
   -p 127.0.0.1:8080:8080 \
-  <username>/wstunnel:latest
+  docker.io/xlousp/wstunnel:latest
 ```
 
 完整说明：[ixmu/wstunnel_docker](https://github.com/ixmu/wstunnel_docker)

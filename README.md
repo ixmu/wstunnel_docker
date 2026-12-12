@@ -15,49 +15,20 @@ WSTUNNEL_MODE=server  -> 服务端
 
 客户端和服务端使用同一个镜像。服务端通过 restrictions 配置校验路径前缀、Basic 认证和目标白名单。构建时自动查询并采用上游最新 Release 版本。
 
-## 文件
-
-| 用途 | 文件 |
-|---|---|
-| 客户端 Compose / 环境变量 | `compose.yaml` / `.env.example` |
-| 服务端 Compose / 环境变量 | `compose.server.yaml` / `.env.server.example` |
-| 统一镜像入口 | `scripts/wstunnel-container-entrypoint.sh` |
-| 服务端访问控制模板 | `server/restrictions.yaml.example` |
-| nginx 配置模板 | `server/nginx/tunnel.example.com.conf` |
-
 ## 要求
 
 - Linux 主机
 - Docker Engine + Compose 插件，或 Podman
-- `curl`，用于构建时查询上游最新版本
 - 域名、TLS 证书和主机 nginx
 
 以下命令均在仓库根目录执行。
 
-## 1. 获取镜像
-
-从 Docker Hub 拉取：
+## 1. 拉取镜像
 
 ```bash
-docker pull <username>/wstunnel:latest
-podman pull <username>/wstunnel:latest
+docker pull docker.io/xlousp/wstunnel:latest
+podman pull docker.io/xlousp/wstunnel:latest
 ```
-
-将 `<username>` 替换为 Docker Hub 用户名。
-
-后续 Podman 命令默认使用本地构建的 `wstunnel:$WSTUNNEL_VERSION`；如果直接使用 Docker Hub 镜像，将命令末尾的镜像名替换为 `<username>/wstunnel:latest`。
-
-使用 Podman 本地构建统一镜像：
-
-```bash
-WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)"
-
-podman build --pull=missing \
-  --build-arg WSTUNNEL_VERSION="$WSTUNNEL_VERSION" \
-  -t "wstunnel:$WSTUNNEL_VERSION" .
-```
-
-Docker Compose 会在后续启动命令中自动构建同一个镜像。
 
 ## 2. 部署服务端
 
@@ -90,15 +61,13 @@ cp .env.server.example .env.server
 Docker Compose：
 
 ```bash
-WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)" \
-  docker compose --env-file .env.server -f compose.server.yaml up -d --build
+docker compose --env-file .env.server -f compose.server.yaml pull
+docker compose --env-file .env.server -f compose.server.yaml up -d
 ```
 
 Podman：
 
 ```bash
-WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)"
-
 podman run -d \
   --name wstunnel-server \
   --restart=unless-stopped \
@@ -109,7 +78,7 @@ podman run -d \
   --env-file .env.server \
   -v "$PWD/server/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro,Z" \
   -p 127.0.0.1:55443:55443 \
-  "wstunnel:$WSTUNNEL_VERSION"
+  docker.io/xlousp/wstunnel:latest
 ```
 
 查看日志：
@@ -175,15 +144,13 @@ cp .env.example .env
 Docker Compose：
 
 ```bash
-WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)" \
-  docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Podman：
 
 ```bash
-WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)"
-
 podman run -d \
   --name wstunnel-client \
   --restart=unless-stopped \
@@ -197,7 +164,7 @@ podman run -d \
   -p 0.0.0.0:8101:8101 \
   -p 0.0.0.0:5002:5002 \
   -p 0.0.0.0:55689:55689 \
-  "wstunnel:$WSTUNNEL_VERSION"
+  docker.io/xlousp/wstunnel:latest
 ```
 
 如修改了 `WSTUNNEL_BIND_IP`，同步替换 `podman run -p` 中的 `0.0.0.0`。查看日志：

@@ -1,7 +1,7 @@
 ifeq ($(origin WSTUNNEL_VERSION), undefined)
 WSTUNNEL_VERSION := $(shell ./scripts/resolve-wstunnel-version.sh)
 endif
-IMAGE ?= wstunnel
+IMAGE ?= docker.io/xlousp/wstunnel
 IMAGE_REF ?= $(IMAGE):$(WSTUNNEL_VERSION)
 CONTAINER_ENGINE ?= docker
 SERVER_ENV_FILE ?= .env.server
@@ -19,11 +19,14 @@ build:
 build-client build-server: build
 
 up-client:
-	$(CONTAINER_ENGINE) compose up --detach --build
+	$(CONTAINER_ENGINE) compose pull
+	$(CONTAINER_ENGINE) compose up --detach
 
 up-server:
 	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
-		-f compose.server.yaml up --detach --build
+		-f compose.server.yaml pull
+	$(CONTAINER_ENGINE) compose --env-file $(SERVER_ENV_FILE) \
+		-f compose.server.yaml up --detach
 
 down-client:
 	$(CONTAINER_ENGINE) compose down

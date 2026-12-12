@@ -2,11 +2,7 @@ name: wstunnel-server
 
 services:
   wstunnel-server:
-    build:
-      context: .
-      args:
-        WSTUNNEL_VERSION: "${WSTUNNEL_VERSION:-latest}"
-    image: "wstunnel:${WSTUNNEL_VERSION:-latest}"
+    image: "docker.io/xlousp/wstunnel:${WSTUNNEL_VERSION:-latest}"
     container_name: wstunnel-server
     restart: unless-stopped
     stop_grace_period: 10s
