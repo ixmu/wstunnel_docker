@@ -6,7 +6,7 @@
 客户端本地端口 -> wstunnel-client -> wss://域名 -> nginx TLS -> wstunnel-server -> 目标服务
 ```
 
-服务端使用 restrictions 配置校验路径前缀、Basic 认证和目标白名单，版本固定为 `wstunnel v11.1.0`。
+服务端使用 restrictions 配置校验路径前缀、Basic 认证和目标白名单。构建时自动查询并采用上游最新 Release 版本。
 
 ## 文件
 
@@ -20,7 +20,8 @@
 ## 要求
 
 - Linux 主机
-- Docker Engine + Compose 插件，或 Podman + podman compose
+- Docker Engine + Compose 插件，或 Podman
+- `curl`，用于构建时查询上游最新版本
 - 域名、TLS 证书和主机 nginx
 
 以下命令均在仓库根目录执行。
@@ -53,16 +54,42 @@ printf '%s' 'wstunnel:change-me' | base64
 cp .env.server.example .env.server
 ```
 
-启动服务端：
+启动服务端。
+
+Docker Compose：
 
 ```bash
-docker compose --env-file .env.server -f compose.server.yaml up -d --build
+WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)" \
+  docker compose --env-file .env.server -f compose.server.yaml up -d --build
 ```
 
-Podman 将 `docker compose` 替换为 `podman compose`。查看日志：
+Podman 原生命令：
+
+```bash
+WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)"
+
+podman build --pull=missing \
+  --build-arg WSTUNNEL_VERSION="$WSTUNNEL_VERSION" \
+  -t "wstunnel-server:$WSTUNNEL_VERSION" ./server
+
+podman run -d \
+  --name wstunnel-server \
+  --restart=unless-stopped \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  --tmpfs /tmp \
+  --env-file .env.server \
+  -v "$PWD/server/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro,Z" \
+  -p 127.0.0.1:55443:55443 \
+  "wstunnel-server:$WSTUNNEL_VERSION"
+```
+
+查看日志：
 
 ```bash
 docker compose --env-file .env.server -f compose.server.yaml logs -f wstunnel-server
+podman logs -f wstunnel-server
 ```
 
 服务端默认只发布到 `127.0.0.1:55443`，由主机 nginx 对外提供 TLS。
@@ -117,16 +144,45 @@ cp .env.example .env
 | `WSTUNNEL_FORWARD_COUNT` | 转发规则数量 |
 | `WSTUNNEL_FORWARD_<N>` | 第 N 条转发规则 |
 
-启动客户端：
+启动客户端。
+
+Docker Compose：
 
 ```bash
-docker compose up -d --build
+WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)" \
+  docker compose up -d --build
 ```
 
-查看日志：
+Podman 原生命令：
+
+```bash
+WSTUNNEL_VERSION="$(./scripts/resolve-wstunnel-version.sh)"
+
+podman build --pull=missing \
+  --build-arg WSTUNNEL_VERSION="$WSTUNNEL_VERSION" \
+  -t "wstunnel-client:$WSTUNNEL_VERSION" .
+
+podman run -d \
+  --name wstunnel-client \
+  --restart=unless-stopped \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  --env-file .env \
+  -p 0.0.0.0:2223:2223 \
+  -p 0.0.0.0:10001:10001 \
+  -p 0.0.0.0:10000:10000 \
+  -p 0.0.0.0:8101:8101 \
+  -p 0.0.0.0:5002:5002 \
+  -p 0.0.0.0:55689:55689 \
+  "wstunnel-client:$WSTUNNEL_VERSION"
+```
+
+如修改了 `WSTUNNEL_BIND_IP`，同步替换 `podman run -p` 中的 `0.0.0.0`。查看日志：
 
 ```bash
 docker compose logs -f wstunnel-client
+podman logs -f wstunnel-client
 ```
 
 ## 4. 修改转发
@@ -134,16 +190,21 @@ docker compose logs -f wstunnel-client
 新增一条转发需要同时修改：
 
 1. `.env` 中的 `WSTUNNEL_FORWARD_<N>` 和 `WSTUNNEL_FORWARD_COUNT`
-2. `compose.yaml` 中对应的 `ports` 映射
+2. `compose.yaml` 的 `ports`，或 `podman run -p` 中的端口映射
 3. `server/restrictions.yaml` 中的目标 `host`、`port` 和 `cidr`
 
-重启客户端使环境变量生效：
+重建客户端容器使环境变量生效：
 
 ```bash
 docker compose up -d --force-recreate
+podman rm -f wstunnel-client
 ```
 
+使用 Podman 时，重新执行前面的 `podman run` 命令。
+
 ## 5. 常用操作
+
+Docker Compose：
 
 ```bash
 # 客户端
@@ -153,9 +214,23 @@ docker compose down
 # 服务端
 docker compose --env-file .env.server -f compose.server.yaml restart wstunnel-server
 docker compose --env-file .env.server -f compose.server.yaml down
+```
+
+Podman：
+
+```bash
+# 客户端
+podman restart wstunnel-client
+podman stop wstunnel-client
+podman rm wstunnel-client
+
+# 服务端
+podman restart wstunnel-server
+podman stop wstunnel-server
+podman rm wstunnel-server
 
 # 检查端口
-ss -lntp | grep 55443
+ss -lntp | grep -E '55443|2223|10001|10000|8101|5002|55689'
 ```
 
 ## 6. 故障排查
@@ -165,7 +240,7 @@ ss -lntp | grep 55443
 | nginx 返回 `400` | 路径前缀、Basic 认证、restrictions 是否一致 |
 | nginx 返回 `502` | 服务端是否运行，`127.0.0.1:55443` 是否可访问 |
 | 隧道连接成功但目标不可用 | 目标 `host`、`port`、`cidr` 是否在白名单中 |
-| 本地端口无法连接 | `WSTUNNEL_BIND_IP`、Compose 端口映射、主机防火墙 |
+| 本地端口无法连接 | `WSTUNNEL_BIND_IP`、Compose 或 Podman 端口映射、主机防火墙 |
 
 ## 7. 安全注意
 

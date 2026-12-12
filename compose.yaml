@@ -5,8 +5,8 @@ services:
     build:
       context: .
       args:
-        WSTUNNEL_VERSION: "${WSTUNNEL_VERSION:-v11.1.0}"
-    image: "wstunnel-client:${WSTUNNEL_VERSION:-v11.1.0}"
+        WSTUNNEL_VERSION: "${WSTUNNEL_VERSION:-latest}"
+    image: "wstunnel-client:${WSTUNNEL_VERSION:-latest}"
     container_name: wstunnel-client
     restart: unless-stopped
     stop_grace_period: 10s

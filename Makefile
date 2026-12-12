@@ -1,4 +1,6 @@
-WSTUNNEL_VERSION ?= v11.1.0
+ifeq ($(origin WSTUNNEL_VERSION), undefined)
+WSTUNNEL_VERSION := $(shell ./scripts/resolve-wstunnel-version.sh)
+endif
 CLIENT_IMAGE ?= wstunnel-client:$(WSTUNNEL_VERSION)
 SERVER_IMAGE ?= wstunnel-server:$(WSTUNNEL_VERSION)
 CONTAINER_ENGINE ?= docker
