@@ -100,21 +100,3 @@ jobs:
           repository: ${{ secrets.DOCKERHUB_USERNAME }}/wstunnel
           readme-filepath: docs/dockerhub/wstunnel.md
           short-description: Single wstunnel container for client or server mode
-
-      - name: Mark legacy client image as deprecated
-        uses: peter-evans/dockerhub-description@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: ${{ secrets.DOCKERHUB_USERNAME }}/wstunnel-client
-          readme-filepath: docs/dockerhub/wstunnel-client.md
-          short-description: "Deprecated: use wstunnel with WSTUNNEL_MODE=client"
-
-      - name: Mark legacy server image as deprecated
-        uses: peter-evans/dockerhub-description@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: ${{ secrets.DOCKERHUB_USERNAME }}/wstunnel-server
-          readme-filepath: docs/dockerhub/wstunnel-server.md
-          short-description: "Deprecated: use wstunnel with WSTUNNEL_MODE=server"
