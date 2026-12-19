@@ -13,51 +13,51 @@ restrictions:
       - !PathPrefix "^cdn-socket-stream$"
       - !Authorization "^[Bb]asic +d3N0dW5uZWw6Y2hhbmdlLW1l$"
     allow:
-      # 本地 2223 -> gw.pyproxy.com:2222
+      # 域名目标示例：本地 2223 -> target.example.com:2222
       - !Tunnel
         protocol:
           - Tcp
           - Udp
         port:
           - "2222"
-        host: "^gw\\.pyproxy\\.com$"
+        host: "^target\\.example\\.com$"
         cidr:
           - "0.0.0.0/0"
           - "::/0"
-      # 本地 10001 -> hk.rp.linkup.onl:10000
+      # 域名目标示例：本地 10001 -> service.example.net:10000
       - !Tunnel
         protocol:
           - Tcp
           - Udp
         port:
           - "10000"
-        host: "^hk\\.rp\\.linkup\\.onl$"
+        host: "^service\\.example\\.net$"
         cidr:
           - "0.0.0.0/0"
           - "::/0"
-      # 本地 8101 -> proxy.momoproxy.com:8100
+      # 域名目标示例：本地 8101 -> proxy.example.org:8100
       - !Tunnel
         protocol:
           - Tcp
           - Udp
         port:
           - "8100"
-        host: "^proxy\\.momoproxy\\.com$"
+        host: "^proxy\\.example\\.org$"
         cidr:
           - "0.0.0.0/0"
           - "::/0"
-      # 本地 5002 -> us.rapidproxy.io:5001
+      # 域名目标示例：本地 5002 -> upstream.example.com:5001
       - !Tunnel
         protocol:
           - Tcp
           - Udp
         port:
           - "5001"
-        host: "^us\\.rapidproxy\\.io$"
+        host: "^upstream\\.example\\.com$"
         cidr:
           - "0.0.0.0/0"
           - "::/0"
-      # 本地 10000 -> 43.134.70.211:9999
+      # IP 目标示例：本地 10000 -> 192.0.2.10:9999
       - !Tunnel
         protocol:
           - Tcp
@@ -66,8 +66,8 @@ restrictions:
           - "9999"
         host: "^$"
         cidr:
-          - "43.134.70.211/32"
-      # 本地 55689 -> 45.149.172.51:55688
+          - "192.0.2.10/32"
+      # IP 目标示例：本地 55689 -> 198.51.100.20:55688
       - !Tunnel
         protocol:
           - Tcp
@@ -76,4 +76,4 @@ restrictions:
           - "55688"
         host: "^$"
         cidr:
-          - "45.149.172.51/32"
+          - "198.51.100.20/32"

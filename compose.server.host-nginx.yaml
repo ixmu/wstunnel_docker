@@ -1,0 +1,4 @@
+services:
+  wstunnel-server:
+    ports:
+      - "127.0.0.1:55443:55443"

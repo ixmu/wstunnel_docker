@@ -9,6 +9,8 @@
 
 CI 自动检测 [erebe/wstunnel](https://github.com/erebe/wstunnel) 最新 Release 版本，构建 `linux/amd64` 和 `linux/arm64` 镜像。镜像标签仅保留 `latest` 和发行版本标签（例如 `v11.1.0`）。
 
+客户端和服务端默认使用普通 bridge 网络，不使用 host 网络。服务端在容器内监听 `0.0.0.0:55443`，默认不发布到主机端口，由同一容器网络中的 nginx 通过 `wstunnel-server:55443` 访问。
+
 ## 拉取镜像
 
 ```bash
@@ -26,6 +28,8 @@ WSTUNNEL_TLS_VERIFY_CERTIFICATE=true
 WSTUNNEL_FORWARD_COUNT=1
 WSTUNNEL_FORWARD_1=tcp://0.0.0.0:8080:target.example.com:80
 ```
+
+转发目标支持 `域名:端口` 和 `IP:端口` 两种格式，以上地址为脱敏示例。
 
 ```bash
 podman run -d \
@@ -61,6 +65,27 @@ WSTUNNEL_SERVER_LISTEN=ws://0.0.0.0:55443
 WSTUNNEL_RESTRICT_CONFIG=/etc/wstunnel/restrictions.yaml
 ```
 
+容器网络模式：
+
+```bash
+podman network create wstunnel 2>/dev/null || true
+podman run -d \
+  --name wstunnel-server \
+  --restart=unless-stopped \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  --tmpfs /tmp \
+  --network wstunnel \
+  --env-file "$PWD/.env.server" \
+  -v "$PWD/restrictions.yaml:/etc/wstunnel/restrictions.yaml:ro,Z" \
+  docker.io/xlousp/wstunnel:latest
+```
+
+将 nginx 容器加入同一个 `wstunnel` 网络后，通过 `wstunnel-server:55443` 访问服务端，不需要向主机发布端口。
+
+如果 nginx 运行在主机上，可仅将端口发布到主机回环地址：
+
 ```bash
 podman run -d \
   --name wstunnel-server \
@@ -75,13 +100,11 @@ podman run -d \
   docker.io/xlousp/wstunnel:latest
 ```
 
-服务端容器监听 `0.0.0.0:55443`，默认仅发布到主机 `127.0.0.1:55443`。
-
 ## nginx 配置
 
 ```nginx
 location /cdn-socket-stream/ {
-    proxy_pass http://127.0.0.1:55443;
+    proxy_pass http://wstunnel-server:55443;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
@@ -92,11 +115,11 @@ location /cdn-socket-stream/ {
 }
 ```
 
-`location` 必须与客户端 `WSTUNNEL_PATH_PREFIX` 一致，并保留末尾 `/`。
+`location` 必须与客户端 `WSTUNNEL_PATH_PREFIX` 一致，并保留末尾 `/`。nginx 运行在容器中时必须加入 `wstunnel` 网络；容器内不能使用 `127.0.0.1` 访问服务端。只有主机 nginx 使用端口发布方案时，才将 `proxy_pass` 改为 `http://127.0.0.1:55443`。
 
 ## 安全提示
 
-- 服务端 `55443` 默认只发布到 `127.0.0.1`，不要直接暴露到公网。
+- 服务端端口默认不发布到主机；如需主机 nginx，仅发布到 `127.0.0.1`，不要直接暴露到公网。
 - 客户端端口不需要公网访问时，将 `-p` 的主机地址（Podman Compose 为 `WSTUNNEL_BIND_IP`）改为 `127.0.0.1`。
 - Basic 凭据会出现在容器环境变量和进程参数中，请限制主机访问权限。
 - 不要提交包含真实凭据的 restrictions 文件。

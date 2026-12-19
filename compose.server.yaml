@@ -19,8 +19,10 @@ services:
       WSTUNNEL_RESTRICT_CONFIG: "${WSTUNNEL_RESTRICT_CONFIG:-/etc/wstunnel/restrictions.yaml}"
       WSTUNNEL_SERVER_TLS_CERTIFICATE: "${WSTUNNEL_SERVER_TLS_CERTIFICATE:-}"
       WSTUNNEL_SERVER_TLS_PRIVATE_KEY: "${WSTUNNEL_SERVER_TLS_PRIVATE_KEY:-}"
-    ports:
-      - "${WSTUNNEL_PUBLISH_BIND:-127.0.0.1}:${WSTUNNEL_PUBLISH_PORT:-55443}:55443"
+    expose:
+      - "55443"
+    networks:
+      - wstunnel
     volumes:
       - "${WSTUNNEL_RESTRICTIONS_FILE:-./server/restrictions.yaml}:/etc/wstunnel/restrictions.yaml:ro,z"
     tmpfs:
@@ -30,3 +32,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  wstunnel:
+    name: wstunnel
