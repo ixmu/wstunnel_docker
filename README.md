@@ -23,7 +23,6 @@ WSTUNNEL_MODE=server  -> 服务端
 | `.env.server.example` | 服务端环境变量模板 |
 | `compose.client.yaml` | 客户端 Podman Compose 配置 |
 | `compose.server.yaml` | 服务端 Podman Compose 配置（默认使用容器网络） |
-| `compose.server.host-nginx.yaml` | 可选覆盖文件：供主机上的 nginx 访问服务端 |
 | `server/restrictions.yaml.example` | 服务端访问控制示例 |
 
 以下命令均在仓库根目录执行，环境文件使用绝对路径。
@@ -105,16 +104,7 @@ podman run -d \
 
 ### 主机上的 nginx（可选）
 
-如果 nginx 直接运行在主机而不是容器中，使用可选覆盖文件把服务端端口发布到主机回环地址：
-
-```bash
-podman compose --env-file "$PWD/.env.server" \
-  -f compose.server.yaml \
-  -f compose.server.host-nginx.yaml \
-  up -d
-```
-
-也可以直接使用 Podman 发布端口：
+如果 nginx 直接运行在主机而不是容器中，使用 Podman 运行时仅把服务端端口发布到主机回环地址：
 
 ```bash
 podman run -d \
@@ -149,7 +139,7 @@ location /cdn-socket-stream/ {
 
 `location` 必须与客户端 `WSTUNNEL_PATH_PREFIX`、服务端 `!PathPrefix` 一致，并保留末尾 `/`。
 
-不要在 nginx 容器中配置 `proxy_pass http://127.0.0.1:55443;`；容器内的 `127.0.0.1` 指向 nginx 容器自身。只有 nginx 运行在主机上并使用 `compose.server.host-nginx.yaml`（或 `-p 127.0.0.1:55443:55443`）时，才使用：
+不要在 nginx 容器中配置 `proxy_pass http://127.0.0.1:55443;`；容器内的 `127.0.0.1` 指向 nginx 容器自身。只有 nginx 运行在主机上，且服务端通过 `-p 127.0.0.1:55443:55443` 启动时，才使用：
 
 ```nginx
 proxy_pass http://127.0.0.1:55443;
@@ -248,7 +238,7 @@ podman logs -f wstunnel-server
 | 提示 `WSTUNNEL_MODE must be client or server` | 环境文件中的 `WSTUNNEL_MODE` |
 | nginx 返回 `400` | 路径前缀、Basic 认证、restrictions 是否一致 |
 | nginx 返回 `502` | 服务端容器是否运行；nginx 容器是否加入 `wstunnel` 网络并代理到 `wstunnel-server:55443` |
-| 主机 nginx 返回 `502` | 是否叠加 `compose.server.host-nginx.yaml`，以及主机 `127.0.0.1:55443` 是否可访问 |
+| 主机 nginx 返回 `502` | 服务端是否通过 `-p 127.0.0.1:55443:55443` 启动，以及主机 `127.0.0.1:55443` 是否可访问 |
 | 隧道连接成功但目标不可用 | 目标 `host`、`port`、`cidr` 是否在白名单中 |
 | 本地端口无法连接 | `WSTUNNEL_BIND_IP`、端口映射、主机防火墙和端口占用 |
 

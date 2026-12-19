@@ -5,7 +5,6 @@
 README.md
 compose.client.yaml
 compose.server.yaml
-compose.server.host-nginx.yaml
 Makefile
 docs
 server/restrictions.yaml
