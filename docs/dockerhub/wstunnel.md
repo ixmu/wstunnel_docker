@@ -14,7 +14,7 @@ CI 自动检测 [erebe/wstunnel](https://github.com/erebe/wstunnel) 最新 Relea
 ## 拉取镜像
 
 ```bash
-podman pull docker.io/xlousp/wstunnel:latest
+docker pull docker.io/xlousp/wstunnel:latest
 ```
 
 ## 客户端模式
@@ -32,7 +32,7 @@ WSTUNNEL_FORWARD_1=tcp://0.0.0.0:8080:target.example.com:80
 转发目标支持 `域名:端口` 和 `IP:端口` 两种格式，以上地址为脱敏示例。
 
 ```bash
-podman run -d \
+docker run -d \
   --name wstunnel-client \
   --restart=unless-stopped \
   --read-only \
@@ -43,7 +43,7 @@ podman run -d \
   docker.io/xlousp/wstunnel:latest
 ```
 
-每条 `WSTUNNEL_FORWARD_<N>` 的本地端口都需要对应的 `-p` 映射。容器内转发地址保持 `0.0.0.0`；Podman 直接通过 `-p` 的主机地址控制对外监听。使用 Podman Compose 时可用 `WSTUNNEL_BIND_IP` 统一设置。
+每条 `WSTUNNEL_FORWARD_<N>` 的本地端口都需要对应的 `-p` 映射。容器内转发地址保持 `0.0.0.0`；Docker 直接通过 `-p` 的主机地址控制对外监听。使用 Docker Compose 时可用 `WSTUNNEL_BIND_IP` 统一设置。
 
 ## 服务端模式
 
@@ -68,8 +68,8 @@ WSTUNNEL_RESTRICT_CONFIG=/etc/wstunnel/restrictions.yaml
 容器网络模式：
 
 ```bash
-podman network create wstunnel 2>/dev/null || true
-podman run -d \
+docker network create wstunnel 2>/dev/null || true
+docker run -d \
   --name wstunnel-server \
   --restart=unless-stopped \
   --read-only \
@@ -87,7 +87,7 @@ podman run -d \
 如果 nginx 运行在主机上，可仅将端口发布到主机回环地址：
 
 ```bash
-podman run -d \
+docker run -d \
   --name wstunnel-server \
   --restart=unless-stopped \
   --read-only \
@@ -120,7 +120,7 @@ location /cdn-socket-stream/ {
 ## 安全提示
 
 - 服务端端口默认不发布到主机；如需主机 nginx，仅发布到 `127.0.0.1`，不要直接暴露到公网。
-- 客户端端口不需要公网访问时，将 `-p` 的主机地址（Podman Compose 为 `WSTUNNEL_BIND_IP`）改为 `127.0.0.1`。
+- 客户端端口不需要公网访问时，将 `-p` 的主机地址（Docker Compose 为 `WSTUNNEL_BIND_IP`）改为 `127.0.0.1`。
 - Basic 凭据会出现在容器环境变量和进程参数中，请限制主机访问权限。
 - 不要提交包含真实凭据的 restrictions 文件。
 

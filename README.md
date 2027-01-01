@@ -1,5 +1,7 @@
 # wstunnel 容器使用说明
 
+需要安装 Docker Engine 和 Docker Compose v2。以下命令均在仓库根目录执行。
+
 本仓库提供一个统一镜像 `docker.io/xlousp/wstunnel:latest`，通过 `WSTUNNEL_MODE` 选择客户端或服务端：
 
 ```text
@@ -21,16 +23,16 @@ WSTUNNEL_MODE=server  -> 服务端
 |---|---|
 | `.env.client.example` | 客户端环境变量模板 |
 | `.env.server.example` | 服务端环境变量模板 |
-| `compose.client.yaml` | 客户端 Podman Compose 配置 |
-| `compose.server.yaml` | 服务端 Podman Compose 配置（默认使用容器网络） |
+| `compose.client.yaml` | 客户端 Docker Compose 配置 |
+| `compose.server.yaml` | 服务端 Docker Compose 配置（默认使用容器网络） |
 | `server/restrictions.yaml.example` | 服务端访问控制示例 |
 
-以下命令均在仓库根目录执行，环境文件使用绝对路径。
+Compose 命令显式指定环境文件，避免从其他目录运行时读取错误配置。
 
 ## 拉取镜像
 
 ```bash
-podman pull docker.io/xlousp/wstunnel:latest
+docker pull docker.io/xlousp/wstunnel:latest
 ```
 
 ## 部署服务端
@@ -63,11 +65,11 @@ printf '%s' 'wstunnel:change-me' | base64
 cp .env.server.example .env.server
 ```
 
-Podman Compose：
+Docker Compose：
 
 ```bash
-podman compose --env-file "$PWD/.env.server" -f compose.server.yaml pull
-podman compose --env-file "$PWD/.env.server" -f compose.server.yaml up -d
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml pull
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml up -d
 ```
 
 `compose.server.yaml` 会创建或使用名为 `wstunnel` 的容器网络。服务端容器监听 `0.0.0.0:55443`，同一网络中的 nginx 容器可通过 `wstunnel-server:55443` 访问，不需要发布到主机端口。
@@ -85,11 +87,11 @@ networks:
     external: true
 ```
 
-Podman 直接运行（容器网络）：
+Docker 直接运行（可选，容器网络）：
 
 ```bash
-podman network create wstunnel 2>/dev/null || true
-podman run -d \
+docker network create wstunnel 2>/dev/null || true
+docker run -d \
   --name wstunnel-server \
   --restart=unless-stopped \
   --read-only \
@@ -104,10 +106,10 @@ podman run -d \
 
 ### 主机上的 nginx（可选）
 
-如果 nginx 直接运行在主机而不是容器中，使用 Podman 运行时仅把服务端端口发布到主机回环地址：
+如果 nginx 直接运行在主机而不是容器中，可改用 Docker 直接运行，并仅将服务端端口发布到主机回环地址。先停止 Compose 部署，再运行以下命令：
 
 ```bash
-podman run -d \
+docker run -d \
   --name wstunnel-server \
   --restart=unless-stopped \
   --read-only \
@@ -160,7 +162,7 @@ cp .env.client.example .env.client
 | `WSTUNNEL_SERVER` | 服务端地址，例如 `wss://tunnel.example.com` |
 | `WSTUNNEL_PATH_PREFIX` | 与服务端 `!PathPrefix`、nginx location 一致 |
 | `WSTUNNEL_HTTP_UPGRADE_CREDENTIALS` | 明文 `user:password` |
-| `WSTUNNEL_BIND_IP` | Podman Compose 将本地代理端口发布到主机时使用的地址 |
+| `WSTUNNEL_BIND_IP` | Docker Compose 将本地代理端口发布到主机时使用的地址 |
 | `WSTUNNEL_FORWARD_COUNT` | 转发规则数量 |
 | `WSTUNNEL_FORWARD_<N>` | 第 N 条转发规则 |
 
@@ -168,17 +170,17 @@ cp .env.client.example .env.client
 
 客户端容器通过 bridge 网络访问外部的 `WSTUNNEL_SERVER`。转发规则在容器内监听 `0.0.0.0`，再由 `ports` 发布到主机，不要将转发规则的容器内监听地址改为 `127.0.0.1`。
 
-Podman Compose：
+Docker Compose：
 
 ```bash
-podman compose --env-file "$PWD/.env.client" -f compose.client.yaml pull
-podman compose --env-file "$PWD/.env.client" -f compose.client.yaml up -d
+docker compose --env-file "$PWD/.env.client" -f compose.client.yaml pull
+docker compose --env-file "$PWD/.env.client" -f compose.client.yaml up -d
 ```
 
-Podman：
+Docker 直接运行（可选）：
 
 ```bash
-podman run -d \
+docker run -d \
   --name wstunnel-client \
   --restart=unless-stopped \
   --read-only \
@@ -201,34 +203,33 @@ podman run -d \
 新增或修改转发需要同步调整：
 
 1. `.env.client` 中的 `WSTUNNEL_FORWARD_<N>` 和 `WSTUNNEL_FORWARD_COUNT`
-2. `compose.client.yaml` 的 `ports`，或 `podman run` 的 `-p` 参数
+2. `compose.client.yaml` 的 `ports`，或 `docker run` 的 `-p` 参数
 3. `server/restrictions.yaml` 中的目标 `host`、`port` 和 `cidr`
 
 重建客户端容器：
 
 ```bash
-podman compose --env-file "$PWD/.env.client" -f compose.client.yaml up -d --force-recreate
-podman rm -f wstunnel-client
+docker compose --env-file "$PWD/.env.client" -f compose.client.yaml up -d --force-recreate
 ```
 
-使用 Podman 时，重新执行前面的 `podman run` 命令。
+直接使用 `docker run` 部署时，先删除旧容器（`docker rm -f wstunnel-client`），再重新执行前面的 `docker run` 命令。
 
 ## 常用操作
 
 ```bash
 # 客户端
-podman compose --env-file "$PWD/.env.client" -f compose.client.yaml restart wstunnel-client
-podman compose --env-file "$PWD/.env.client" -f compose.client.yaml logs -f wstunnel-client
-podman compose --env-file "$PWD/.env.client" -f compose.client.yaml down
+docker compose --env-file "$PWD/.env.client" -f compose.client.yaml restart wstunnel-client
+docker compose --env-file "$PWD/.env.client" -f compose.client.yaml logs -f wstunnel-client
+docker compose --env-file "$PWD/.env.client" -f compose.client.yaml down
 
 # 服务端（默认容器网络）
-podman compose --env-file "$PWD/.env.server" -f compose.server.yaml restart wstunnel-server
-podman compose --env-file "$PWD/.env.server" -f compose.server.yaml logs -f wstunnel-server
-podman compose --env-file "$PWD/.env.server" -f compose.server.yaml down
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml restart wstunnel-server
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml logs -f wstunnel-server
+docker compose --env-file "$PWD/.env.server" -f compose.server.yaml down
 
-# Podman 日志
-podman logs -f wstunnel-client
-podman logs -f wstunnel-server
+# 直接查看容器日志
+docker logs -f wstunnel-client
+docker logs -f wstunnel-server
 ```
 
 ## 故障排查
